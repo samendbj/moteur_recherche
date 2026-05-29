@@ -1,0 +1,1 @@
+Machine learning enables systems to learn from data. This example highlights key aspects of tech topic number 6.

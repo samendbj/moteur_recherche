@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Moteur de recherche</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:     #0e0f11;
+    --bg2:    #16181c;
+    --bg3:    #1e2026;
+    --border: #2a2d35;
+    --accent: #c8f96a;
+    --text:   #e8eaed;
+    --muted:  #7a7f8e;
+    --syn:    #7ff4d4;
+    --sem:    #c8a8ff;
+    --img:    #f4a87f;
+    --aud:    #6af4f4;
+    --rad:    8px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'DM Sans', sans-serif; font-size: 15px;
+    min-height: 100vh; overflow-x: hidden;
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 48px 48px; opacity: .4;
+    pointer-events: none; z-index: 0;
+  }
+  body::after {
+    content: ''; position: fixed;
+    top: -200px; left: 50%; transform: translateX(-50%);
+    width: 700px; height: 500px;
+    background: radial-gradient(ellipse, rgba(200,249,106,.08) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+
+  .wrap { position: relative; z-index: 1; max-width: 940px; margin: 0 auto; padding: 60px 24px 80px; }
+
+  /* Header */
+  header { text-align: center; margin-bottom: 52px; }
+  .logo-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 12px var(--accent);
+    margin: 0 auto 10px; animation: pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(.8)} }
+  h1 { font-family:'DM Serif Display',serif; font-size:clamp(2rem,5vw,3.2rem); font-weight:400; letter-spacing:-.02em; }
+  h1 em { color: var(--accent); font-style: italic; }
+  .subtitle { margin-top: 10px; color: var(--muted); font-size: 14px; }
+
+  /* Search box */
+  .search-box {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px 20px; margin-bottom: 20px;
+    transition: border-color .2s;
+  }
+  .search-box:focus-within { border-color: var(--accent); }
+  .input-row { display: flex; gap: 10px; align-items: center; }
+  #query {
+    flex: 1; background: transparent; border: none; outline: none;
+    color: var(--text); font-family: 'DM Mono', monospace; font-size: 16px;
+    caret-color: var(--accent);
+  }
+  #query::placeholder { color: var(--muted); }
+
+  /* Mic button */
+  #mic-btn {
+    background: transparent; border: 1px solid var(--border);
+    border-radius: var(--rad); padding: 8px 10px; cursor: pointer;
+    color: var(--muted); transition: all .2s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #mic-btn svg { width: 16px; height: 16px; }
+  #mic-btn:hover { border-color: var(--aud); color: var(--aud); }
+  #mic-btn.listening {
+    border-color: var(--aud); color: var(--aud);
+    background: rgba(106,244,244,.08);
+    animation: micPulse .8s ease-in-out infinite;
+  }
+  @keyframes micPulse {
+    0%,100% { box-shadow: 0 0 0 0 rgba(106,244,244,.5); }
+    50%      { box-shadow: 0 0 0 8px rgba(106,244,244,0); }
+  }
+
+  /* Search button */
+  .btn-search {
+    background: var(--accent); color: #0e0f11; border: none; cursor: pointer;
+    font-family: 'DM Sans', sans-serif; font-weight: 500; font-size: 13px;
+    padding: 9px 20px; border-radius: var(--rad);
+    transition: opacity .15s, transform .1s;
+  }
+  .btn-search:hover { opacity: .85; }
+  .btn-search:active { transform: scale(.97); }
+
+  /* Modes */
+  .modes { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .mode-btn {
+    background: transparent; border: 1px solid var(--border); color: var(--muted);
+    border-radius: 20px; padding: 5px 14px; font-size: 12px;
+    font-family: 'DM Sans', sans-serif; cursor: pointer; transition: all .15s;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .mode-btn .dot { width: 6px; height: 6px; border-radius: 50%; }
+  .mode-btn[data-mode="both"]      .dot { background: var(--muted); }
+  .mode-btn[data-mode="syntactic"] .dot { background: var(--syn); }
+  .mode-btn[data-mode="semantic"]  .dot { background: var(--sem); }
+  .mode-btn[data-mode="images"]    .dot { background: var(--img); }
+  .mode-btn[data-mode="audio"]     .dot { background: var(--aud); }
+
+  .mode-btn[data-mode="syntactic"].active { border-color:var(--syn);    color:var(--syn); }
+  .mode-btn[data-mode="semantic"].active  { border-color:var(--sem);    color:var(--sem); }
+  .mode-btn[data-mode="both"].active      { border-color:var(--accent); color:var(--accent); }
+  .mode-btn[data-mode="images"].active    { border-color:var(--img);    color:var(--img); }
+  .mode-btn[data-mode="audio"].active     { border-color:var(--aud);    color:var(--aud); }
+
+  /* Status */
+  #status { font-size:12px; color:var(--muted); margin-bottom:24px; min-height:18px; font-family:'DM Mono',monospace; }
+
+  /* Section */
+  .section { margin-bottom: 40px; }
+  .section-header { display:flex; align-items:center; gap:10px; margin-bottom:16px; }
+  .section-label { font-size:11px; font-weight:500; letter-spacing:.1em; text-transform:uppercase; }
+  .section-label.syn { color:var(--syn); }
+  .section-label.sem { color:var(--sem); }
+  .section-label.img { color:var(--img); }
+  .section-label.aud { color:var(--aud); }
+  .section-line { flex:1; height:1px; background:var(--border); }
+
+  /* Text / Hybrid card */
+  .card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--rad); padding: 16px 18px; margin-bottom: 10px;
+    transition: border-color .15s, background .15s;
+    animation: fadeIn .25s ease both;
+  }
+  .card:hover { border-color:#3d4151; background:var(--bg3); }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+  .card-top { display:flex; gap:14px; align-items:flex-start; }
+  .card-rank { font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); min-width:22px; padding-top:2px; }
+  .card-body { flex:1; min-width:0; }
+  .card-filename { font-family:'DM Mono',monospace; font-size:13px; color:var(--text); margin-bottom:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .card-snippet { font-size:13px; color:var(--muted); line-height:1.6; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin-bottom:8px; }
+  .card-score { font-family:'DM Mono',monospace; font-size:11px; padding:3px 8px; border-radius:4px; white-space:nowrap; align-self:flex-start; margin-top:2px; }
+  .score-syn { background:rgba(127,244,212,.1); color:var(--syn); }
+  .score-sem { background:rgba(200,168,255,.1); color:var(--sem); }
+  /* Sub-scores row for hybrid */
+  .sub-scores { display:flex; gap:6px; margin:5px 0 8px; flex-wrap:wrap; }
+
+  /* File link */
+  .file-link {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-top: 4px; font-family:'DM Mono',monospace; font-size:11px;
+    text-decoration: none; border-radius: 4px; padding: 3px 10px;
+    transition: background .15s;
+  }
+  .file-link svg { width:12px; height:12px; flex-shrink:0; }
+  .file-link.txt   { color:var(--accent); border:1px solid rgba(200,249,106,.25); }
+  .file-link.txt:hover   { background:rgba(200,249,106,.08); }
+  .file-link.img-l { color:var(--img); border:1px solid rgba(244,168,127,.25); }
+  .file-link.img-l:hover { background:rgba(244,168,127,.08); }
+  .file-link.aud-l { color:var(--aud); border:1px solid rgba(106,244,244,.25); }
+  .file-link.aud-l:hover { background:rgba(106,244,244,.08); }
+
+  /* Image grid */
+  .img-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:8px; }
+  @media(max-width:600px){ .img-grid{grid-template-columns:repeat(2,1fr);} }
+  .img-card {
+    background:var(--bg2); border:1px solid var(--border);
+    border-radius:var(--rad); overflow:hidden;
+    transition:border-color .15s, transform .15s;
+    animation:fadeIn .25s ease both;
+  }
+  .img-card:hover { border-color:var(--img); transform:translateY(-2px); }
+  .img-thumb { width:100%; height:180px; object-fit:cover; display:block; background:var(--bg3); transition:transform .3s; }
+  .img-card:hover .img-thumb { transform:scale(1.04); }
+  .img-meta { padding:10px 12px; }
+  .img-name { font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:5px; }
+  .img-score { font-family:'DM Mono',monospace; font-size:11px; color:var(--img); margin-bottom:8px; }
+
+  /* Audio card */
+  .audio-card {
+    background:var(--bg2); border:1px solid var(--border);
+    border-radius:var(--rad); padding:16px 18px; margin-bottom:10px;
+    transition:border-color .15s, background .15s;
+    animation:fadeIn .25s ease both;
+  }
+  .audio-card:hover { border-color:var(--aud); background:var(--bg3); }
+  .audio-top { display:flex; gap:14px; align-items:flex-start; margin-bottom:10px; }
+  .audio-rank { font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); min-width:22px; padding-top:2px; }
+  .audio-body { flex:1; min-width:0; }
+  .audio-filename { font-family:'DM Mono',monospace; font-size:13px; color:var(--text); margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .audio-label { font-size:12px; color:var(--aud); margin-bottom:4px; }
+  .audio-score { font-family:'DM Mono',monospace; font-size:11px; padding:3px 8px; border-radius:4px; background:rgba(106,244,244,.1); color:var(--aud); white-space:nowrap; align-self:flex-start; }
+  audio { width:100%; height:36px; margin-bottom:8px; border-radius:6px; outline:none; accent-color:var(--aud); }
+
+  /* Voice hint */
+  .voice-hint { font-size:11px; color:var(--aud); margin-top:8px; font-family:'DM Mono',monospace; min-height:16px; }
+
+  /* Empty / loading */
+  .empty { text-align:center; padding:60px 0; color:var(--muted); }
+  .empty svg { opacity:.3; margin-bottom:16px; }
+  .empty p { font-size:14px; }
+  .loading-bar {
+    height:2px;
+    background:linear-gradient(90deg,transparent,var(--accent),transparent);
+    background-size:200% 100%; animation:shimmer 1s infinite;
+    border-radius:2px; margin-bottom:24px;
+  }
+  @keyframes shimmer { 0%{background-position:-200% 0} 100%{background-position:200% 0} }
+  .no-results { font-size:13px; color:var(--muted); padding:12px 0; font-style:italic; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo-dot"></div>
+    <h1>Moteur de <em>recherche</em></h1>
+    <p class="subtitle">Texte · Images · Audio · Syntaxique · Sémantique</p>
+  </header>
+
+  <div class="search-box">
+    <div class="input-row">
+      <input id="query" type="text" placeholder="Entrez votre requête…" autocomplete="off">
+      <button id="mic-btn" onclick="startVoice()" title="Recherche vocale">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="23"/>
+          <line x1="8" y1="23" x2="16" y2="23"/>
+        </svg>
+      </button>
+      <button class="btn-search" onclick="doSearch()">Rechercher</button>
+    </div>
+    <div id="voice-hint" class="voice-hint"></div>
+    <div class="modes">
+      <button class="mode-btn" data-mode="syntactic"><span class="dot"></span>Syntaxique</button>
+      <button class="mode-btn" data-mode="semantic"><span class="dot"></span>Sémantique</button>
+      <button class="mode-btn" data-mode="images"><span class="dot"></span>Images</button>
+      <button class="mode-btn" data-mode="audio"><span class="dot"></span>Audio</button>
+    </div>
+  </div>
+
+  <div id="status"></div>
+  <div id="results">
+    <div class="empty">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+      </svg>
+      <p>Lancez une recherche pour voir les résultats</p>
+    </div>
+  </div>
+
+</div>
+<script>
+  let currentMode = 'both';
+
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentMode = btn.dataset.mode;
+    });
+  });
+
+  document.getElementById('query').addEventListener('keydown', e => {
+    if (e.key === 'Enter') doSearch();
+  });
+
+  // ── Reconnaissance vocale ─────────────────────────────────────────────────
+  function startVoice() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert("Votre navigateur ne supporte pas la reconnaissance vocale.\nUtilisez Chrome ou Edge.");
+      return;
+    }
+    const mic       = document.getElementById('mic-btn');
+    const queryEl   = document.getElementById('query');
+    const hintEl    = document.getElementById('voice-hint');
+    const recognition = new SpeechRecognition();
+    recognition.lang            = 'fr-FR';
+    recognition.interimResults  = true;
+    recognition.maxAlternatives = 1;
+    recognition.continuous      = false;
+
+    recognition.onstart = () => {
+      mic.classList.add('listening');
+      queryEl.placeholder = "Parlez maintenant…";
+      hintEl.textContent  = "🎙 Écoute en cours…";
+    };
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      queryEl.value    = transcript;
+      hintEl.textContent = `Reconnu : "${transcript}"`;
+    };
+    recognition.onend = () => {
+      mic.classList.remove('listening');
+      queryEl.placeholder = "Entrez votre requête…";
+      if (queryEl.value.trim()) {
+        setTimeout(() => { hintEl.textContent = ''; doSearch(); }, 500);
+      } else {
+        hintEl.textContent = '';
+      }
+    };
+    recognition.onerror = (event) => {
+      mic.classList.remove('listening');
+      queryEl.placeholder = "Entrez votre requête…";
+      hintEl.textContent  = '';
+      if (event.error === 'not-allowed') {
+        alert("Accès au microphone refusé.\nAutorise le microphone dans ton navigateur.");
+      } else if (event.error === 'no-speech') {
+        hintEl.textContent = "Aucune voix détectée. Réessaie.";
+        setTimeout(() => hintEl.textContent = '', 2000);
+      }
+    };
+    recognition.start();
+  }
+
+  const iconLink = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
+
+  // ── Recherche principale ──────────────────────────────────────────────────
+  async function doSearch() {
+    const q = document.getElementById('query').value.trim();
+    if (!q) return;
+
+    const statusEl  = document.getElementById('status');
+    const resultsEl = document.getElementById('results');
+    statusEl.textContent = '';
+    resultsEl.innerHTML  = '<div class="loading-bar"></div>';
+    const t0 = performance.now();
+
+    try {
+      if (currentMode === 'images') {
+        const res  = await fetch(`/search_images?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
+        statusEl.textContent = `${data.results.length} image(s) — ${elapsed}s`;
+        resultsEl.innerHTML  = renderImageSection(data.results);
+
+      } else if (currentMode === 'audio') {
+        const res  = await fetch(`/search_audio?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
+        statusEl.textContent = `${data.results.length} audio(s) — ${elapsed}s`;
+        resultsEl.innerHTML  = renderAudioSection(data.results);
+
+      } else {
+        const res  = await fetch(`/search?q=${encodeURIComponent(q)}&mode=${currentMode}`);
+        const data = await res.json();
+        const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
+        if (data.error) { statusEl.textContent = `Erreur : ${data.error}`; resultsEl.innerHTML = ''; return; }
+        let total = 0;
+        if (data.results.syntactic) total += data.results.syntactic.length;
+        if (data.results.semantic)  total += data.results.semantic.length;
+        statusEl.textContent = `${total} résultat(s) — ${elapsed}s`;
+        let html = '';
+        if (data.results.syntactic !== undefined) html += renderTextSection('Syntaxique', data.results.syntactic, 'syn');
+        if (data.results.semantic  !== undefined) html += renderTextSection('Sémantique', data.results.semantic,  'sem');
+        resultsEl.innerHTML = html || '<p class="no-results">Aucun résultat.</p>';
+      }
+    } catch(err) {
+      statusEl.textContent = 'Erreur de connexion au serveur.';
+      resultsEl.innerHTML = '';
+    }
+  }
+
+  // ── Rendu texte ───────────────────────────────────────────────────────────
+  function renderTextSection(label, items, cls) {
+    let cards = '';
+    if (!items || items.length === 0) {
+      cards = '<p class="no-results">Aucun résultat.</p>';
+    } else {
+      items.forEach((r, i) => {
+        const fileUrl = `/text_file?path=${encodeURIComponent(r.filepath)}`;
+        cards += `
+          <div class="card" style="animation-delay:${i*40}ms">
+            <div class="card-top">
+              <span class="card-rank">${r.rank}</span>
+              <div class="card-body">
+                <div class="card-filename">${r.filename}</div>
+                ${r.snippet ? `<div class="card-snippet">${r.snippet}</div>` : ''}
+                <a class="file-link txt" href="${fileUrl}" target="_blank">
+                  ${iconLink} Ouvrir le fichier
+                </a>
+              </div>
+              <span class="card-score score-${cls}">${r.score}</span>
+            </div>
+          </div>`;
+      });
+    }
+    return `
+      <div class="section">
+        <div class="section-header">
+          <span class="section-label ${cls}">${label}</span>
+          <div class="section-line"></div>
+        </div>
+        ${cards}
+      </div>`;
+  }
+
+  // ── Rendu images ──────────────────────────────────────────────────────────
+  function renderImageSection(items) {
+    let html = `<div class="section"><div class="section-header"><span class="section-label img">Images</span><div class="section-line"></div></div>`;
+    if (!items || items.length === 0) {
+      html += '<p class="no-results">Aucune image trouvée.</p>';
+    } else {
+      html += '<div class="img-grid">';
+      items.forEach((r, i) => {
+        const imgUrl = `/image_file?path=${encodeURIComponent(r.path)}`;
+        html += `
+          <div class="img-card" style="animation-delay:${i*50}ms">
+            <img class="img-thumb" src="${imgUrl}" alt="${r.path}" loading="lazy"
+                 onerror="this.style.background='#1e2026';this.style.height='180px'">
+            <div class="img-meta">
+              <div class="img-name" title="${r.path}">${r.path}</div>
+              <div class="img-score">${r.score}</div>
+              <a class="file-link img-l" href="${imgUrl}" target="_blank">
+                ${iconLink} Ouvrir l'image
+              </a>
+            </div>
+          </div>`;
+      });
+      html += '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  // ── Rendu audio ───────────────────────────────────────────────────────────
+  function renderAudioSection(items) {
+    let html = `<div class="section"><div class="section-header"><span class="section-label aud">Audio</span><div class="section-line"></div></div>`;
+    if (!items || items.length === 0) {
+      html += '<p class="no-results">Aucun audio trouvé.</p>';
+    } else {
+      items.forEach((r, i) => {
+        const audioUrl = `/audio_file?path=${encodeURIComponent(r.path)}`;
+        html += `
+          <div class="audio-card" style="animation-delay:${i*40}ms">
+            <div class="audio-top">
+              <span class="audio-rank">${r.rank}</span>
+              <div class="audio-body">
+                <div class="audio-filename">${r.path}</div>
+                <div class="audio-label">${r.label || ''}</div>
+              </div>
+              <span class="audio-score">${r.score}</span>
+            </div>
+            <audio controls>
+              <source src="${audioUrl}">
+              Votre navigateur ne supporte pas l'audio.
+            </audio>
+            <a class="file-link aud-l" href="${audioUrl}" target="_blank">
+              ${iconLink} Télécharger
+            </a>
+          </div>`;
+      });
+    }
+    html += '</div>';
+    return html;
+  }
+</script>
+</body>
+</html>
